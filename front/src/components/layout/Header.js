@@ -44,7 +44,7 @@ const Header = () => {
       label: 'Perfil',
       icon: FiUser,
       onClick: () => {
-        navigate('/perfil');
+        window.location.assign('/perfil');
         setMenuOpen(false);
       },
     },

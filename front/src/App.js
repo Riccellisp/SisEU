@@ -11,6 +11,7 @@ import Sobre from './pages/Sobre';
 import Configuracoes from './pages/Configuracoes';
 import MinhasAvaliacoesPage from './pages/MinhasAvaliacoesPage';
 import AcessoNegado from './pages/AcessoNegado';
+import Perfil from './pages/Perfil';
 
 // Páginas de Presença (Check-in/Check-out)
 import PresencaSelecaoPage from './pages/PresencaSelecaoPage';
@@ -64,6 +65,12 @@ function App() {
         <Route 
           path="/configuracoes" 
           element={<PrivateRoute element={<Configuracoes />} />} 
+        />
+
+        {/* Perfil - todos usuários autenticados */}
+        <Route
+          path="/perfil"
+          element={<PrivateRoute element={<Perfil />} />}
         />
 
         {/* Sobre - todos usuários autenticados */}
