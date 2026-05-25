@@ -1,5 +1,5 @@
 // src/pages/AdminDashboard.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import SessionCard from '../components/sessions/SessionCard';
@@ -10,8 +10,8 @@ import eventoService from '../services/eventoService';
 import sessaoService from '../services/sessaoService';
 import relatorioService from '../services/relatorioService';
 import checkinService from '../services/checkinService';
+import avaliacaoService from '../services/avaliacaoService';
 import { useSessoes } from '../hooks/useSessoes';
-import { useRelatorios } from '../hooks/useRelatorios';
 import { FiPlus, FiDownload, FiUpload, FiFileText, FiKey, FiCopy, FiCheck } from 'react-icons/fi';
 
 /**
@@ -22,8 +22,8 @@ import { FiPlus, FiDownload, FiUpload, FiFileText, FiKey, FiCopy, FiCheck } from
  */
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const { sessoes, loading, error, listarTodas, criar, deletar } = useSessoes();
-  const { exportarCSV } = useRelatorios();
+  const { sessoes, loading, error, listarTodas } = useSessoes();
+  const importInputRef = useRef(null);
   
   const [showModal, setShowModal] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
@@ -98,17 +98,106 @@ const AdminDashboard = () => {
   };
 
   const handleImport = () => {
-    // Implementar lógica de importação
-    setAlertData({ type: 'info', message: 'Funcionalidade de importação em desenvolvimento' });
+    importInputRef.current?.click();
+  };
+
+  const handleImportFile = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) return;
+
+    const extensao = file.name.split('.').pop()?.toLowerCase();
+    const extensoesPermitidas = ['csv', 'xlsx'];
+    const tamanhoMaximo = 5 * 1024 * 1024;
+
+    if (!extensoesPermitidas.includes(extensao)) {
+      setAlertData({ type: 'error', message: 'Selecione um arquivo CSV ou XLSX para importar a alocação.' });
+      setShowAlert(true);
+      return;
+    }
+
+    if (file.size > tamanhoMaximo) {
+      setAlertData({ type: 'error', message: 'O arquivo deve ter no máximo 5 MB.' });
+      setShowAlert(true);
+      return;
+    }
+
+    setAlertData({
+      type: 'info',
+      message: 'Arquivo validado. O envio será habilitado quando a rota de importação estiver disponível no backend.'
+    });
     setShowAlert(true);
   };
 
   const handleExport = async () => {
-    const result = await exportarCSV({}, 'sessoes-export.csv');
-    if (result.success) {
-      setAlertData({ type: 'success', message: 'Relatório exportado com sucesso!' });
-    } else {
-      setAlertData({ type: 'error', message: result.error });
+    try {
+      setAlertData({ type: 'info', message: 'Gerando relatório de notas e pareceres...' });
+      setShowAlert(true);
+
+      if (!sessoes.length) {
+        setAlertData({ type: 'warning', message: 'Nenhuma sessão encontrada para exportar avaliações.' });
+        setShowAlert(true);
+        return;
+      }
+
+      const relatoriosEventos = await Promise.all(
+        sessoes.map(async (sessao) => ({
+          sessao,
+          relatorio: await avaliacaoService.obterRelatorioEvento(sessao.id),
+        }))
+      );
+
+      const apresentacoes = relatoriosEventos.flatMap(({ sessao, relatorio }) => {
+        const itens = getValue(relatorio, 'apresentacoes') || [];
+        return itens.map((apresentacao) => ({
+          sessao,
+          relatorioEvento: relatorio,
+          apresentacao,
+        }));
+      });
+
+      if (!apresentacoes.length) {
+        setAlertData({ type: 'warning', message: 'Nenhuma apresentação encontrada para exportar avaliações.' });
+        setShowAlert(true);
+        return;
+      }
+
+      const relatoriosApresentacoes = await Promise.all(
+        apresentacoes
+          .filter(({ apresentacao }) => getValue(apresentacao, 'apresentacaoId'))
+          .map(async ({ sessao, relatorioEvento, apresentacao }) => ({
+            sessao,
+            relatorioEvento,
+            relatorioApresentacao: await avaliacaoService.obterRelatorioApresentacao(
+              getValue(apresentacao, 'apresentacaoId')
+            ),
+          }))
+      );
+
+      const avaliacoes = relatoriosApresentacoes.flatMap(({ sessao, relatorioEvento, relatorioApresentacao }) =>
+        mapRelatorioApresentacaoParaLinhas(sessao, relatorioEvento, relatorioApresentacao)
+      );
+
+      if (!avaliacoes.length) {
+        setAlertData({ type: 'warning', message: 'Nenhuma avaliação concluída encontrada para exportação.' });
+        setShowAlert(true);
+        return;
+      }
+
+      const csvContent = convertAvaliacoesToCSV(avaliacoes);
+      downloadCSVFile(csvContent, `notas-pareceres-${new Date().toISOString().split('T')[0]}.csv`);
+
+      setAlertData({
+        type: 'success',
+        message: `Notas e pareceres exportados com ${avaliacoes.length} registros!`
+      });
+    } catch (error) {
+      console.error('[ADMIN] Erro ao exportar avaliações:', error);
+      setAlertData({
+        type: 'error',
+        message: error.message || 'Erro ao exportar notas e pareceres'
+      });
     }
     setShowAlert(true);
   };
@@ -183,7 +272,7 @@ const AdminDashboard = () => {
   };
 
   // Função auxiliar para converter JSON em CSV
-  const convertToCSV = (data) => {
+  function convertToCSV(data) {
     if (!data || data.length === 0) return '';
 
     const headers = [
@@ -223,12 +312,117 @@ const AdminDashboard = () => {
     ]);
 
     const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+      headers.map(formatCSVCell).join(','),
+      ...rows.map(row => row.map(formatCSVCell).join(','))
     ].join('\n');
 
     return csvContent;
-  };
+  }
+
+  function getValue(obj, key) {
+    if (!obj) return undefined;
+    const pascalKey = key.charAt(0).toUpperCase() + key.slice(1);
+    return obj[key] ?? obj[pascalKey];
+  }
+
+  function getUserField(usuario, field) {
+    if (!usuario) return '';
+    return getValue(usuario, field) || '';
+  }
+
+  function isAvaliacaoConcluida(avaliacao) {
+    const estado = String(getValue(avaliacao, 'estado') || '').toLowerCase();
+    return estado.includes('conclu');
+  }
+
+  function mapRelatorioApresentacaoParaLinhas(sessao, relatorioEvento, relatorioApresentacao) {
+    const avaliacoes = getValue(relatorioApresentacao, 'avaliacoes') || [];
+    const autor = getValue(relatorioApresentacao, 'autor');
+    const orientador = getValue(relatorioApresentacao, 'orientador');
+
+    return avaliacoes
+      .filter(isAvaliacaoConcluida)
+      .map((avaliacao) => ({
+        eventoId: getValue(relatorioEvento, 'eventoId') || sessao.id,
+        tituloEvento: getValue(relatorioEvento, 'tituloEvento') || sessao.titulo || '',
+        apresentacaoId: getValue(relatorioApresentacao, 'apresentacaoId'),
+        tituloApresentacao: getValue(relatorioApresentacao, 'tituloApresentacao'),
+        modalidade: getValue(relatorioApresentacao, 'modalidade'),
+        autorNome: getUserField(autor, 'nomeCompleto'),
+        autorCpf: getUserField(autor, 'cpf'),
+        autorEmail: getUserField(autor, 'email'),
+        orientadorNome: getUserField(orientador, 'nomeCompleto'),
+        orientadorCpf: getUserField(orientador, 'cpf'),
+        orientadorEmail: getUserField(orientador, 'email'),
+        avaliadorId: getValue(avaliacao, 'avaliadorId'),
+        avaliadorNome: getValue(avaliacao, 'nomeAvaliador'),
+        nota: getValue(avaliacao, 'nota'),
+        parecer: getValue(avaliacao, 'parecer'),
+        mediaApresentacao: getValue(relatorioApresentacao, 'mediaNotas'),
+        maiorNota: getValue(relatorioApresentacao, 'maiorNota'),
+        menorNota: getValue(relatorioApresentacao, 'menorNota'),
+        dataInicioAvaliacao: getValue(avaliacao, 'dataInicio'),
+        dataConclusaoAvaliacao: getValue(avaliacao, 'dataConclusao'),
+      }));
+  }
+
+  function convertAvaliacoesToCSV(data) {
+    const headers = [
+      'Evento ID',
+      'Título Evento',
+      'Apresentação ID',
+      'Título Apresentação',
+      'Modalidade',
+      'Autor',
+      'CPF Autor',
+      'Email Autor',
+      'Orientador',
+      'CPF Orientador',
+      'Email Orientador',
+      'Avaliador ID',
+      'Avaliador',
+      'Nota',
+      'Parecer',
+      'Média da Apresentação',
+      'Maior Nota',
+      'Menor Nota',
+      'Início da Avaliação',
+      'Conclusão da Avaliação'
+    ];
+
+    const rows = data.map(item => [
+      item.eventoId,
+      item.tituloEvento,
+      item.apresentacaoId,
+      item.tituloApresentacao,
+      item.modalidade,
+      item.autorNome,
+      item.autorCpf,
+      item.autorEmail,
+      item.orientadorNome,
+      item.orientadorCpf,
+      item.orientadorEmail,
+      item.avaliadorId,
+      item.avaliadorNome,
+      item.nota,
+      item.parecer,
+      item.mediaApresentacao,
+      item.maiorNota,
+      item.menorNota,
+      item.dataInicioAvaliacao,
+      item.dataConclusaoAvaliacao
+    ]);
+
+    return [
+      headers.map(formatCSVCell).join(','),
+      ...rows.map(row => row.map(formatCSVCell).join(','))
+    ].join('\n');
+  }
+
+  function formatCSVCell(value) {
+    const normalizedValue = value ?? '';
+    return `"${String(normalizedValue).replace(/"/g, '""')}"`;
+  }
 
   // Função auxiliar para download do CSV
   const downloadCSVFile = (content, filename) => {
@@ -274,8 +468,15 @@ const AdminDashboard = () => {
             className="flex items-center justify-center gap-2"
           >
             <FiUpload size={20} />
-            <span className="hidden sm:inline">Importar</span>
+            <span className="hidden sm:inline">Importar Alocação</span>
           </Button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".csv,.xlsx"
+            onChange={handleImportFile}
+            className="hidden"
+          />
 
           <Button
             variant="warning"
@@ -283,7 +484,7 @@ const AdminDashboard = () => {
             className="flex items-center justify-center gap-2"
           >
             <FiDownload size={20} />
-            <span className="hidden sm:inline">Exportar</span>
+            <span className="hidden sm:inline">Exportar Avaliações</span>
           </Button>
 
           <Button
@@ -292,7 +493,7 @@ const AdminDashboard = () => {
             className="flex items-center justify-center gap-2"
           >
             <FiFileText size={20} />
-            <span className="hidden sm:inline">Relatórios</span>
+            <span className="hidden sm:inline">Exportar Frequência</span>
           </Button>
 
           <Button

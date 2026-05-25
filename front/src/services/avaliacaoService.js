@@ -81,6 +81,36 @@ const avaliacaoService = {
       throw new Error(errorMessage);
     }
   },
+
+  /**
+   * Busca relatório consolidado de avaliações de um evento
+   * @param {string|number} eventoId
+   * @returns {Promise<Object>}
+   */
+  async obterRelatorioEvento(eventoId) {
+    try {
+      const response = await api.get(`/Avaliacoes/relatorio/evento/${eventoId}`);
+      return response.data;
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || 'Erro ao buscar relatório de avaliações do evento';
+      throw new Error(errorMessage);
+    }
+  },
+
+  /**
+   * Busca relatório detalhado de avaliações de uma apresentação
+   * @param {string|number} apresentacaoId
+   * @returns {Promise<Object>}
+   */
+  async obterRelatorioApresentacao(apresentacaoId) {
+    try {
+      const response = await api.get(`/Avaliacoes/relatorio/apresentacao/${apresentacaoId}`);
+      return response.data;
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || 'Erro ao buscar relatório da apresentação';
+      throw new Error(errorMessage);
+    }
+  },
 };
 
 export default avaliacaoService;
