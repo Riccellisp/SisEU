@@ -49,15 +49,18 @@ const PinValidacaoPage = () => {
         // Armazena o PIN validado e dados do evento
         localStorage.setItem('pinValidado', pin);
         localStorage.setItem('tipoPresenca', tipo);
-        localStorage.setItem('eventoId', validacao.eventoId);
+        
+        if (validacao.eventoId) {
+          localStorage.setItem('eventoId', validacao.eventoId.toString());
+        }
         if (validacao.sessaoId) {
-          localStorage.setItem('sessaoId', validacao.sessaoId);
+          localStorage.setItem('sessaoId', validacao.sessaoId.toString());
         }
 
         // Redireciona para validação de geolocalização
         navigate(`/presenca/${tipo}/geolocalizacao`);
       } else {
-        setError('PIN inválido ou expirado. Tente novamente.');
+        setError(validacao.mensagem || 'PIN inválido ou expirado. Tente novamente.');
       }
     } catch (err) {
       setError(err.message || 'PIN inválido ou expirado. Tente novamente.');

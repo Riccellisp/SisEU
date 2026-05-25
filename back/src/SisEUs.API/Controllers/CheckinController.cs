@@ -14,7 +14,7 @@ namespace SisEUs.API.Controllers
     public class CheckinController(IPinService pinService) : BaseController
     {
         /// <summary>
-        /// Obtém o PIN ativo atual para check-in
+        /// Obtï¿½m o PIN ativo atual para check-in
         /// </summary>
         /// <returns>PIN ativo</returns>
         [HttpGet("pin-ativo")]
@@ -49,12 +49,12 @@ namespace SisEUs.API.Controllers
         }
 
         /// <summary>
-        /// Valida se um PIN está ativo e correto
+        /// Valida se um PIN estÃ¡ ativo e correto
         /// </summary>
         /// <param name="request">PIN a ser validado</param>
-        /// <returns>Sem conteúdo se válido</returns>
+        /// <returns>Dados de validaÃ§Ã£o do PIN</returns>
         [HttpPost("validar-pin")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ValidarPinResposta), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ValidarPin([FromBody] ValidarPinSolicitacao request)
         {
@@ -63,10 +63,10 @@ namespace SisEUs.API.Controllers
         }
 
         /// <summary>
-        /// Registra o check-in do usuário com PIN e localização
+        /// Registra o check-in do usuï¿½rio com PIN e localizaï¿½ï¿½o
         /// </summary>
-        /// <param name="request">PIN e coordenadas de localização</param>
-        /// <returns>Confirmação de check-in registrado</returns>
+        /// <param name="request">PIN e coordenadas de localizaï¿½ï¿½o</param>
+        /// <returns>Confirmaï¿½ï¿½o de check-in registrado</returns>
         [HttpPost("registrar")]
         [AuthenticatedUser]
         [ProducesResponseType(StatusCodes.Status201Created)]
@@ -89,10 +89,10 @@ namespace SisEUs.API.Controllers
         }
 
         /// <summary>
-        /// Registra o check-out do usuário com localização
+        /// Registra o check-out do usuï¿½rio com localizaï¿½ï¿½o
         /// </summary>
-        /// <param name="request">Coordenadas de localização</param>
-        /// <returns>Confirmação de check-out registrado</returns>
+        /// <param name="request">Coordenadas de localizaï¿½ï¿½o</param>
+        /// <returns>Confirmaï¿½ï¿½o de check-out registrado</returns>
         [HttpPost("checkout")]
         [AuthenticatedUser]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -115,9 +115,9 @@ namespace SisEUs.API.Controllers
         }
 
         /// <summary>
-        /// Obtém o relatório completo de todos os check-ins e check-outs
+        /// Obtï¿½m o relatï¿½rio completo de todos os check-ins e check-outs
         /// </summary>
-        /// <returns>Relatório de check-ins</returns>
+        /// <returns>Relatï¿½rio de check-ins</returns>
         [HttpGet("relatorio")]
         [AuthenticatedUser]
         [ProducesResponseType(typeof(IEnumerable<RelatorioCheckinResposta>), StatusCodes.Status200OK)]

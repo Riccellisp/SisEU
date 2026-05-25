@@ -66,16 +66,27 @@ namespace SisEUs.Application.Checkin
             ));
         }
 
-        public async Task<Resultado> ValidarApenasPinAsync(string pin)
+        public async Task<Resultado<ValidarPinResposta>> ValidarApenasPinAsync(string pin)
         {
             var pinAtivo = await repositorio.ObterPinAtivoAsync();
 
             if (pinAtivo == null || pinAtivo.Pin != pin || !pinAtivo.IsAtivo)
             {
-                return Resultado.Falha(TipoDeErro.Validacao, "PIN inválido ou expirado.");
+                return Resultado<ValidarPinResposta>.Falha(
+                    TipoDeErro.Validacao, 
+                    "PIN inválido ou expirado."
+                );
             }
 
-            return Resultado.Ok();
+            // Retornar resposta com dados válidos
+            var resposta = new ValidarPinResposta(
+                Valid: true,
+                EventoId: pinAtivo.Id,
+                SessaoId: null,
+                Mensagem: null
+            );
+
+            return Resultado<ValidarPinResposta>.Ok(resposta);
         }
 
         public async Task<Resultado> ValidarCheckinCompletoAsync(string pin, string latitude, string longitude)

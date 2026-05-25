@@ -62,7 +62,7 @@ export const useCheckin = () => {
       // 1. Valida PIN
       const validacao = await checkinService.validarPin(pin);
       if (!validacao.valid) {
-        throw new Error('PIN inválido');
+        throw new Error(validacao.mensagem || 'PIN inválido');
       }
 
       // 2. Obtém geolocalização
@@ -101,7 +101,10 @@ export const useCheckin = () => {
       }
 
       // 1. Valida PIN
-      await checkinService.validarPin(pin);
+      const validacao = await checkinService.validarPin(pin);
+      if (!validacao.valid) {
+        throw new Error(validacao.mensagem || 'PIN inválido');
+      }
 
       // 2. Obtém geolocalização
       const posicao = await geolocationService.getCurrentPosition();
